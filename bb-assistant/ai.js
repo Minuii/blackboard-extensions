@@ -23,26 +23,30 @@ function words(q) {
     .filter((w) => w.length >= 3 && !STOP.has(w));
 }
 
+// Each deadline has a `key` (starts with its date) used to remember what you ticked as done,
+// and `submitted` when Blackboard already has your work or a score for it.
 export function collectDeadlines(snap) {
   const out = [];
-  const seen = new Set();
-  const add = (title, when, course, src) => {
+  const seen = new Map(); // "day|title" -> deadlines, to merge the gradebook and calendar copies of one item
+  const known = new Set(snap.courses.map((c) => c.name));
+  const add = (title, when, course, src, submitted = false) => {
     if (!when) return;
-    const key = (title || '').toLowerCase().slice(0, 40) + '|' + when.slice(0, 10);
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push({ title, when, course, src });
+    const id = when.slice(0, 10) + '|' + (title || '').toLowerCase().slice(0, 40);
+    const same = seen.get(id) || [];
+    const dup = same.find((d) => d.course === course || !known.has(course));
+    if (dup) { dup.submitted ||= submitted; return; }
+    const d = { key: `${id}|${known.has(course) ? course : ''}`, title, when, course, src, submitted };
+    seen.set(id, [...same, d]);
+    out.push(d);
   };
   const courseByCal = {};
   for (const c of snap.courses) courseByCal[c.id] = c.name;
   for (const c of snap.courses) {
-    for (const g of c.gradebook || []) if (g.due) add(g.name, g.due, c.name, 'gradebook');
-    for (const i of c.contents || []) if (i.dueHint) add(i.title, i.dueHint, c.name, 'assignment');
+    for (const g of c.gradebook || []) add(g.name, g.due, c.name, 'gradebook', g.myScore != null || /graded|needsgrading/i.test(g.status || ''));
+    for (const i of c.contents || []) add(i.title, i.dueHint, c.name, 'assignment');
   }
   for (const e of snap.calendar || []) {
-    const when = e.end || e.start;
-    const course = courseByCal[e.calendarId] || (e.calendarId ? e.calendarId : null);
-    add(e.title, when, course, e.type || 'calendar');
+    add(e.title, e.end || e.start, courseByCal[e.calendarId] || e.calendarId || null, e.type || 'calendar');
   }
   return out.sort((a, b) => Date.parse(a.when) - Date.parse(b.when));
 }
@@ -57,7 +61,7 @@ export function allAnnouncements(snap) {
 // Answers the everyday questions (deadlines, grades, announcements) straight from the synced data:
 // no AI and no network. Returns null for anything else, which then goes to the AI.
 // ponytail: keyword matching, so unusual phrasings fall through to the AI; add patterns as they come up
-export function localAnswer(snap, question) {
+export function localAnswer(snap, question, done = new Set()) {
   const q = (question || '').toLowerCase();
   if (!snap || /summar|explain|\babout\b|\bmean\b|\bexample\b|\bhow\b(?! many)/.test(q)) return null;
   const now = Date.now(), DAY = 86400000;
@@ -84,18 +88,21 @@ export function localAnswer(snap, question) {
     if (QUIZ.test(q)) kinds.push(['quizzes', (t) => QUIZ.test(t)]);
     if (EXAM.test(q)) kinds.push(['exams', (t) => EXAM.test(t)]);
     if (/homework|\bhw\b|assignment/.test(q)) kinds.push(['homework', (t) => !QUIZ.test(t) && !EXAM.test(t)]);
-    const all = collectDeadlines(snap).filter((d) => {
+    const inRange = collectDeadlines(snap).filter((d) => {
       const t = Date.parse(d.when);
       return inCourse(d.course) && (past ? t < now && t > now - 14 * DAY : t >= now && t <= until);
     });
+    const all = inRange.filter((d) => !d.submitted && !done.has(d.key));
+    const hidden = inRange.length - all.length;
+    const tail = hidden ? `\n\n(${hidden} already done, not shown.)` : '';
     const match = all.filter((d) => kinds.some(([, is]) => is(d.title || '')));
     // Titles are only a hint: if none match, show every deadline instead of claiming there is nothing.
     const note = kinds.length && all.length && !match.length
       ? `Nothing is labelled as ${kinds.map(([k]) => k).join(' or ')}, so here is everything.\n` : '';
     const rows = (match.length ? match : all).slice(0, 20);
-    if (!rows.length) return past ? `Nothing overdue in the last 14 days${scope}.` : `Nothing due ${label}${scope}.`;
+    if (!rows.length) return (past ? `Nothing overdue in the last 14 days${scope}.` : `Nothing due ${label}${scope}.`) + tail;
     return `${note}**${past ? 'Overdue (last 14 days)' : 'Due ' + label}${scope}:**\n` +
-      rows.map((d) => `- **${fmt(d.when)}** — ${d.title}${d.course ? ` (${d.course})` : ''}`).join('\n');
+      rows.map((d) => `- **${fmt(d.when)}** — ${d.title}${d.course ? ` (${d.course})` : ''}`).join('\n') + tail;
   }
 
   if (/\b(grade|score|mark)s?\b/.test(q)) {
@@ -119,7 +126,7 @@ export function localAnswer(snap, question) {
   return null;
 }
 
-export function buildContext(snap, question, maxChars = 120000) {
+export function buildContext(snap, question, maxChars = 120000, done = new Set()) {
   if (!snap) return 'No Blackboard data has been synced yet.';
   const now = new Date();
   const small = maxChars < 40000; // on-device model: tiny context window, so send far less
@@ -131,7 +138,7 @@ export function buildContext(snap, question, maxChars = 120000) {
   parts.push('\n## DEADLINES / CALENDAR (sorted by date)');
   parts.push(
     deadlines.length
-      ? deadlines.map((d) => `- ${fmt(d.when)} — ${d.title}${d.course ? ` [${d.course}]` : ''}`).join('\n')
+      ? deadlines.map((d) => `- ${fmt(d.when)} — ${d.title}${d.course ? ` [${d.course}]` : ''}${d.submitted || done.has(d.key) ? ' (already done)' : ''}`).join('\n')
       : '(none found)'
   );
 

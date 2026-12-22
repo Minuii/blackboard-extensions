@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Blackboard Assistant",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Reads your Blackboard courses, announcements, content and deadlines, and lets you chat about them. No API key needed in Chrome (built-in AI); DeepSeek key optional.",
+  "minimum_chrome_version": "102",
   "permissions": ["storage", "unlimitedStorage", "alarms", "notifications", "tabs"],
   "host_permissions": ["https://api.deepseek.com/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],

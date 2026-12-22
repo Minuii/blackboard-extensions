@@ -9,7 +9,7 @@ or for longer and smarter answers, paste an optional DeepSeek key in Settings.
 
 ## Install (2 minutes)
 1. Unzip this folder somewhere permanent (do not delete it afterwards).
-2. Open `opera://extensions` (or `chrome://extensions`), switch on **Developer mode** (top right).
+2. Open `opera://extensions` (or `chrome://extensions`, `edge://extensions`, `brave://extensions`), switch on **Developer mode** (top right).
 3. Click **Load unpacked** and pick the `bb-assistant` folder.
 4. Click the extension icon (pin it from the puzzle-piece menu). The assistant opens in a small window.
 
@@ -20,6 +20,11 @@ or for longer and smarter answers, paste an optional DeepSeek key in Settings.
 3. It syncs automatically. Ask things like "what's due this week?", "summarize my announcements",
    "explain the entropy chapter".
 
+## Home
+- **What's new** lists files, assignments and announcements added since your last sync. The toolbar icon shows how many are unread.
+- **Deadlines** are grouped by urgency. Tick one when it's done: it moves to *Done*, and chat stops listing it.
+  Work that Blackboard already has a submission or score for is marked *Submitted* automatically.
+
 ## How it works / privacy
 - Uses Blackboard's official REST API with your existing browser login. Your password is never seen.
 - Synced data (and the key, if you add one) is stored only in this browser (`chrome.storage.local`).
@@ -27,7 +32,7 @@ or for longer and smarter answers, paste an optional DeepSeek key in Settings.
   summary of your Blackboard data are sent to `api.deepseek.com`, and nowhere else.
 - The on-device model has a small memory, so without a key it sees a shortened summary (latest 15 announcements,
   25 deadlines, 20 items per course).
-- Background check for new announcements runs on the interval you pick (needs you to stay logged in).
+- Background check for new files and announcements runs on the interval you pick (needs you to stay logged in).
 
 ## Limits
 - Reads text and titles. Attached PDFs, slides and videos are not read.

@@ -1,11 +1,11 @@
-# Blackboard Bulk Downloader (Chrome / Edge / Brave)
+# Blackboard Bulk Downloader (Chrome / Edge / Brave / Opera)
 
 Scan a Blackboard course page, tick the files you want, and download them all in one click.
 Files are saved to `Downloads/Blackboard/<Course>/<Folder>/…`.
 
 ## Install
 1. Unzip this folder.
-2. Open `chrome://extensions` (Edge: `edge://extensions`).
+2. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`, Opera: `opera://extensions`).
 3. Turn on **Developer mode** (top-right).
 4. Click **Load unpacked** and pick the `blackboard-downloader` folder.
 5. Pin the chalkboard icon with the yellow arrow to your toolbar.
@@ -28,7 +28,7 @@ Files are saved to `Downloads/Blackboard/<Course>/<Folder>/…`.
 5. Click **Download N files**.
 
 Tip: if Chrome asks "This site is trying to download multiple files", click **Allow**.
-If every file opens a "Save as" box, turn off *Ask where to save each file* in Chrome's download settings.
+If every file opens a "Save as" box, turn off *Ask where to save each file* in your browser's download settings.
 
 ## Works with
 - **Blackboard Learn Original** course view: crawls content folders via the page HTML.

@@ -19,14 +19,22 @@
   </header>
 
   <nav>
-    <button data-tab="chat" class="active">Chat</button>
-    <button data-tab="overview">Overview</button>
+    <button data-tab="home" class="active">Home <span id="newsCount" class="count" hidden></span></button>
+    <button data-tab="chat">Chat</button>
     <button data-tab="settings">Settings</button>
   </nav>
+  <div id="error" role="alert" hidden></div>
 
   <main>
+    <!-- HOME -->
+    <section id="tab-home" class="tab active">
+      <div id="news"></div>
+      <div id="deadlines"></div>
+      <div id="overview"></div>
+    </section>
+
     <!-- CHAT -->
-    <section id="tab-chat" class="tab active">
+    <section id="tab-chat" class="tab">
       <div id="messages"></div>
       <div id="chips">
         <button class="chip">What's due soon?</button>
@@ -42,11 +50,6 @@
           <button type="submit" id="sendBtn" class="primary">Send</button>
         </div>
       </form>
-    </section>
-
-    <!-- OVERVIEW -->
-    <section id="tab-overview" class="tab">
-      <div id="overview"><p class="muted">Sync to see your data.</p></div>
     </section>
 
     <!-- SETTINGS -->
@@ -74,14 +77,14 @@
       </select>
 
       <h3>3 · Automatic updates</h3>
-      <label>Check for new announcements</label>
+      <label>Check for new files and announcements</label>
       <select id="syncMinutes">
         <option value="0">Never (manual sync only)</option>
         <option value="30">Every 30 minutes</option>
         <option value="60">Every hour</option>
         <option value="180">Every 3 hours</option>
       </select>
-      <label class="check"><input id="notify" type="checkbox" checked> Desktop notification for new announcements</label>
+      <label class="check"><input id="notify" type="checkbox" checked> Desktop notification when something new appears</label>
 
       <div class="row space">
         <button id="saveBtn" class="primary">Save &amp; allow access</button>
@@ -103,7 +106,7 @@
       <h3>Data</h3>
       <button id="wipe" class="ghost small danger">Delete all stored data &amp; settings</button>
 
-      <p class="hint">Credits: <a href="https://github.com/Minuii" target="_blank" rel="noopener noreferrer" style="color:#2f6fed;text-decoration:underline">Minuii</a></p>
+      <p class="hint">Credits: <a href="https://github.com/Minuii" target="_blank" rel="noopener noreferrer">Minuii</a></p>
     </section>
   </main>
 

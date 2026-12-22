@@ -5,25 +5,25 @@
 <style>
   :root {
     color-scheme: light dark;
-    --bg: #fff; --fg: #1d1d1f; --muted: #5b6270; --line: #dcdfe5; --hover: #f1f5fd;
-    --brand: #1e5ac8; --on-brand: #fff; --chip: #eef0f4; --ok: #17794a;
+    --bg: #fbfaf7; --fg: #1c2622; --muted: #5d6a64; --line: #e2e1da; --hover: #e9f3ee;
+    --brand: #1f6b52; --on-brand: #fff; --chip: #ecebe4; --ok: #17794a;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #1b1d22; --fg: #e9eaee; --muted: #a3a9b6; --line: #343842; --hover: #262a33;
-            --brand: #3b74e0; --chip: #2b2f38; --ok: #5fd39a; }
+    :root { --bg: #141a18; --fg: #e8eeeb; --muted: #9daba5; --line: #2a3430; --hover: #1f2a26;
+            --brand: #2a7a5f; --chip: #26302c; --ok: #5fd39a; }
   }
   body { font: 13px/1.4 system-ui, sans-serif; width: 440px; margin: 0; color: var(--fg); background: var(--bg); }
   header { padding: 10px 12px; background: var(--brand); color: var(--on-brand); }
-  header h1 { font-size: 15px; margin: 0 0 6px; }
+  header h1 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
   .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  button, select, input { font: inherit; color: inherit; }
+  button, select, input { font: inherit; color: inherit; accent-color: var(--brand); }
   button { border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; background: var(--chip); }
   button:hover { filter: brightness(.95); }
   :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   header :focus-visible { outline-color: #fff; }
   button.primary { background: var(--brand); color: var(--on-brand); font-weight: 600; width: 100%; padding: 10px; }
   button.primary:disabled { opacity: .5; cursor: default; }
-  header button { background: #fff; color: #1e5ac8; font-weight: 600; }
+  header button { background: #fff; color: #1f6b52; font-weight: 600; }
   label.opt { font-size: 12px; cursor: pointer; }
   #toolbar { padding: 8px 12px 6px; }
   #filter { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
@@ -48,7 +48,7 @@
 </head>
 <body>
   <header>
-    <h1>Blackboard Bulk Downloader</h1>
+    <h1><img src="icons/48.png" width="26" height="26" alt="">Blackboard Bulk Downloader</h1>
     <div class="row">
       <button id="scan">Scan this page</button>
       <label class="opt"><input type="checkbox" id="deep" checked> include subfolders</label>

@@ -1,6 +1,6 @@
 import { normalizeOrigin, isDefaultSelected } from './bb.js';
 import { buildContext, SYSTEM_PROMPT, streamChat, builtInState, localAnswer, collectDeadlines, allAnnouncements } from './ai.js';
-import { getSettings, saveSettings, getSnapshot, runSync, hasOriginPermission } from './sync.js';
+import { getSettings, saveSettings, getSnapshot, runSync, hasOriginPermission, showBadge } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -61,7 +61,10 @@ function md(src) {
 
 /* ---------- tabs ---------- */
 function showTab(name) {
-  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('nav button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === name);
+    b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false');
+  });
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + name));
 }
 document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -70,6 +73,8 @@ document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click
 let snapshot = null;
 let settings = {};
 let chat = [];
+let news = [];        // unread files and announcements
+let done = new Set(); // keys of deadlines ticked as done
 let aborter = null;
 
 function setStatus(t) { $('status').textContent = t; }
@@ -80,25 +85,26 @@ function refreshStatus() {
 }
 
 /* ---------- sync ---------- */
+function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
+
 async function doSync() {
   const btn = $('syncBtn');
   btn.disabled = true;
+  showError('');
   try {
-    const { snap, fresh } = await runSync((m) => setStatus(m));
-    snapshot = snap;
-    renderOverview();
+    snapshot = (await runSync((m) => setStatus(m))).snap;
+    news = (await chrome.storage.local.get('news')).news || [];
+    renderHome();
     renderCourseList();
     renderDiag();
     refreshStatus();
-    if (fresh.length) addMsg('assistant', `📢 **${fresh.length} new announcement${fresh.length > 1 ? 's' : ''}** since your last sync:\n` +
-      fresh.slice(0, 5).map((a) => `- **${a.course}** — ${a.title}`).join('\n'));
   } catch (e) {
     if (e.name === 'AuthError') {
-      addMsg('error', 'Blackboard says you are not logged in. Open Blackboard in a tab, log in, then press Sync again.');
+      showError('Blackboard says you are not logged in. Open Blackboard in a tab, log in, then press Sync again.');
     } else if (e.status === 404 || /^404/.test(e.message)) {
-      addMsg('error', 'Blackboard answered "not found". Check the address in Settings (it should be just the site, e.g. https://lms.university.edu).');
+      showError('Blackboard answered "not found". Check the address in Settings (it should be just the site, e.g. https://lms.university.edu).');
     } else {
-      addMsg('error', e.message);
+      showError(e.message);
     }
     refreshStatus();
   } finally {
@@ -107,33 +113,112 @@ async function doSync() {
 }
 $('syncBtn').addEventListener('click', doSync);
 
-/* ---------- overview ---------- */
+/* ---------- home ---------- */
+const DAY = 86400000;
+const heading = (text, n, ...extra) => el('div', { class: 'ovh' }, el('h2', { text }), n ? el('span', { class: 'count', text: n }) : null, ...extra);
+// Every course keeps its own colour, so items are easy to tell apart at a glance.
+function courseTag(name) {
+  let h = 0;
+  for (const ch of name || '') h = (h * 31 + ch.charCodeAt(0)) % 360;
+  const dot = el('span', { class: 'dot' });
+  dot.style.background = `hsl(${h} 55% 50%)`;
+  return el('span', { class: 'course' }, dot, el('span', { text: name || 'Personal' }));
+}
+function until(iso) {
+  const ms = Date.parse(iso) - Date.now(), a = Math.abs(ms);
+  const t = a < 3600000 ? `${Math.max(1, Math.round(a / 60000))} min` : a < 2 * DAY ? `${Math.round(a / 3600000)} h` : `${Math.round(a / DAY)} days`;
+  return ms < 0 ? `${t} late` : `in ${t}`;
+}
+
+function renderHome() { renderNews(); renderDeadlines(); renderOverview(); }
+
+function renderNews() {
+  const root = $('news');
+  root.textContent = '';
+  $('newsCount').hidden = !news.length;
+  $('newsCount').textContent = news.length;
+  if (!news.length) return;
+  const clear = el('button', { class: 'ghost small', type: 'button', text: 'Mark all read' });
+  clear.addEventListener('click', () => {
+    news = [];
+    chrome.storage.local.set({ news });
+    showBadge(0);
+    renderNews();
+  });
+  root.append(heading("What's new", news.length, clear));
+  const list = el('div', { class: 'list' });
+  for (const n of [...news].reverse()) {
+    list.append(el('a', { class: 'item', href: n.url, target: '_blank', rel: 'noopener' },
+      el('span', { class: 'body' }, el('span', { class: 't', text: n.title }), courseTag(n.course)),
+      el('span', { class: 'tag', text: n.label })));
+  }
+  root.append(list);
+}
+
+function toggleDone(key, on, index) {
+  if (on) done.add(key); else done.delete(key);
+  const cutoff = new Date(Date.now() - 60 * DAY).toISOString(); // keys start with the due date, so old ones can go
+  done = new Set([...done].filter((k) => k >= cutoff));
+  chrome.storage.local.set({ done: [...done] });
+  renderDeadlines();
+  const boxes = $('deadlines').querySelectorAll('input:not(:disabled)'); // keep the keyboard's place in the list
+  boxes[Math.min(index, boxes.length - 1)]?.focus();
+}
+
+function renderDeadlines() {
+  const root = $('deadlines');
+  const wasOpen = !!root.querySelector('details')?.open;
+  root.textContent = '';
+  if (!snapshot) return;
+  const now = Date.now(), midnight = new Date().setHours(24, 0, 0, 0);
+  const all = collectDeadlines(snapshot).filter((d) => Date.parse(d.when) > now - 14 * DAY);
+  const isDone = (d) => d.submitted || done.has(d.key);
+  const open = all.filter((d) => !isDone(d)), finished = all.filter(isDone);
+
+  const row = (d) => {
+    const t = Date.parse(d.when), ticked = isDone(d);
+    const cb = el('input', { type: 'checkbox', 'aria-label': `Done: ${d.title}` });
+    cb.checked = ticked;
+    cb.disabled = d.submitted; // Blackboard already has it, nothing to undo here
+    cb.addEventListener('change', () => toggleDone(d.key, cb.checked, [...root.querySelectorAll('input:not(:disabled)')].indexOf(cb)));
+    const cls = ticked ? 'finished' : t < now ? 'overdue' : t - now < 2 * DAY ? 'soon' : '';
+    return el('label', { class: 'item ' + cls }, cb,
+      el('span', { class: 'body' }, el('span', { class: 't', text: d.title }), courseTag(d.course)),
+      el('span', { class: 'when' }, el('strong', { text: ticked ? (d.submitted ? 'Submitted' : 'Done') : until(d.when) }), el('span', { text: when(d.when) })));
+  };
+  root.append(heading('Deadlines', open.length));
+  if (!open.length) root.append(el('p', { class: 'empty', text: all.length ? 'All done. Nothing left to hand in.' : 'No deadlines found. (Some universities do not show them to students.)' }));
+  const groups = [['Overdue', -Infinity, now], ['Today', now, midnight], ['Next 7 days', midnight, midnight + 7 * DAY], ['Later', midnight + 7 * DAY, Infinity]];
+  for (const [name, from, to] of groups) {
+    const rows = open.filter((d) => { const t = Date.parse(d.when); return t >= from && t < to; });
+    if (rows.length) root.append(el('h3', { text: name }), el('div', { class: 'list' }, ...rows.map(row)));
+  }
+  if (finished.length) {
+    const box = el('details', {}, el('summary', { text: `Done (${finished.length})` }), ...finished.map(row));
+    box.open = wasOpen;
+    root.append(box);
+  }
+}
+
 function renderOverview() {
   const root = $('overview');
   root.textContent = '';
-  if (!snapshot) { root.append(el('p', { class: 'muted', text: 'Sync to see your data.' })); return; }
-  const now = Date.now();
-
-  root.append(el('div', { class: 'ovh', text: 'Deadlines' }));
-  const dl = collectDeadlines(snapshot).filter((d) => Date.parse(d.when) > now - 3 * 86400000).slice(0, 25);
-  if (!dl.length) root.append(el('p', { class: 'muted', text: 'No deadlines found. (Some universities do not expose them to students.)' }));
-  for (const d of dl) {
-    const t = Date.parse(d.when);
-    const cls = t < now ? 'card overdue' : t - now < 3 * 86400000 ? 'card soon' : 'card';
-    root.append(el('div', { class: cls }, el('div', { class: 't', text: d.title }),
-      el('div', { class: 's', text: `${when(d.when)}${d.course ? ' · ' + d.course : ''}` })));
-  }
+  if (!snapshot) { root.append(el('p', { class: 'empty', text: 'Press Sync to load your courses, deadlines and announcements.' })); return; }
 
   const an = allAnnouncements(snapshot);
-  root.append(el('div', { class: 'ovh', text: `Announcements (${an.length})` }));
-  if (!an.length) root.append(el('p', { class: 'muted', text: 'No announcements found.' }));
-  for (const a of an) {
-    root.append(el('details', {}, el('summary', { text: a.title }),
-      el('div', { class: 's muted', text: `${a.course} · ${a.created ? when(a.created) : ''}` }),
-      el('p', { text: a.body || '(empty)' })));
+  root.append(heading('Announcements', an.length));
+  if (!an.length) root.append(el('p', { class: 'empty', text: 'No announcements found.' }));
+  const card = (a) => el('details', {}, el('summary', { text: a.title }),
+    el('div', { class: 'muted', text: `${a.course}${a.created ? ' · ' + when(a.created) : ''}` }),
+    el('p', { class: 'text', text: a.body || '(empty)' }));
+  root.append(...an.slice(0, 5).map(card));
+  if (an.length > 5) {
+    const more = el('button', { class: 'ghost small', type: 'button', text: `Show ${an.length - 5} more` });
+    more.addEventListener('click', () => more.replaceWith(...an.slice(5).map(card)));
+    root.append(more);
   }
 
-  root.append(el('div', { class: 'ovh', text: 'Courses' }));
+  root.append(heading('Courses', snapshot.courses.length));
   for (const c of snapshot.courses) {
     const ul = el('ul');
     for (const i of (c.contents || []).filter((x) => x.kind !== 'folder').slice(0, 60)) {
@@ -141,7 +226,7 @@ function renderOverview() {
     }
     const grades = (c.gradebook || []).filter((g) => g.myScore != null);
     const det = el('details', {}, el('summary', { text: c.name }),
-      el('div', { class: 's muted', text: `${(c.contents || []).length} items · ${(c.announcements || []).length} announcements` }));
+      el('div', { class: 'muted', text: `${(c.contents || []).length} items · ${(c.announcements || []).length} announcements` }));
     if (grades.length) det.append(el('p', { text: 'Grades: ' + grades.map((g) => `${g.name} ${g.myScore}${g.possible ? '/' + g.possible : ''}`).join(' · ') }));
     det.append(ul);
     det.append(el('a', { href: c.url, target: '_blank', rel: 'noopener', text: 'Open in Blackboard' }));
@@ -171,13 +256,13 @@ async function send(question) {
   addMsg('user', question);
   $('input').value = '';
   // Deadlines, grades and announcement lists are answered from the synced data: no AI, no network.
-  const quick = localAnswer(snapshot, question);
+  const quick = localAnswer(snapshot, question, done);
   if (quick) { addMsg('assistant', `${quick}\n\n*From your Blackboard data, synced ${ago(snapshot.fetchedAt)}.*`); return; }
   // ponytail: fixed 16k-char budget for the on-device model (~9k-token window); read session.contextWindow if it grows
   const local = !settings.apiKey;
   const history = chat.slice(local ? -5 : -11, -1).filter((m) => m.role === 'user' || m.role === 'assistant');
   const messages = [
-    { role: 'system', content: SYSTEM_PROMPT + '\n\n--- BLACKBOARD DATA ---\n' + buildContext(snapshot, question, local ? 16000 : 120000) },
+    { role: 'system', content: SYSTEM_PROMPT + '\n\n--- BLACKBOARD DATA ---\n' + buildContext(snapshot, question, local ? 16000 : 120000, done) },
     ...history,
     { role: 'user', content: question }
   ];
@@ -279,7 +364,7 @@ $('saveBtn').addEventListener('click', async () => {
   $('saveMsg').textContent = 'Saved ✓';
   setTimeout(() => ($('saveMsg').textContent = ''), 2500);
   refreshStatus();
-  if (!snapshot) { showTab('chat'); doSync(); }
+  if (!snapshot) { showTab('home'); doSync(); }
 });
 
 function renderCourseList() {
@@ -324,7 +409,7 @@ $('applyCourses').addEventListener('click', async () => {
   const ids = [...$('courseList').querySelectorAll('input:checked')].map((i) => i.value);
   settings = await saveSettings({ selectedCourseIds: ids });
   doSync();
-  showTab('chat');
+  showTab('home');
 });
 
 function renderDiag() {
@@ -340,21 +425,33 @@ function renderDiag() {
 $('wipe').addEventListener('click', async () => {
   if (!confirm('Delete your settings, synced data and chat history from this browser?')) return;
   await chrome.storage.local.clear();
-  settings = {}; snapshot = null; chat = [];
+  settings = {}; snapshot = null; chat = []; news = []; done = new Set();
+  showBadge(0);
+  showError('');
   $('messages').textContent = '';
   $('chips').hidden = false;
   await loadSettingsUI();
-  renderOverview(); renderCourseList(); renderDiag(); refreshStatus();
+  renderHome(); renderCourseList(); renderDiag(); refreshStatus();
+});
+
+// The timed background sync can finish while this window is open: show its results.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.snapshot?.newValue || $('syncBtn').disabled) return;
+  snapshot = changes.snapshot.newValue;
+  if (changes.news) news = changes.news.newValue || [];
+  renderHome(); renderDiag(); refreshStatus();
 });
 
 /* ---------- boot ---------- */
 (async function init() {
   settings = await getSettings();
   snapshot = await getSnapshot();
-  const stored = await chrome.storage.local.get('chat');
+  const stored = await chrome.storage.local.get(['chat', 'news', 'done']);
   chat = stored.chat || [];
+  news = stored.news || [];
+  done = new Set(stored.done || []);
   await loadSettingsUI();
-  renderOverview(); renderCourseList(); renderDiag(); refreshStatus();
+  renderHome(); renderCourseList(); renderDiag(); refreshStatus();
 
   if (chat.length) {
     $('chips').hidden = true;
