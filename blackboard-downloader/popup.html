@@ -5,67 +5,87 @@
 <style>
   :root {
     color-scheme: light dark;
-    --bg: #fbfaf7; --fg: #1c2622; --muted: #5d6a64; --line: #e2e1da; --hover: #e9f3ee;
-    --brand: #1f6b52; --on-brand: #fff; --chip: #ecebe4; --ok: #17794a;
+    --bg: #fbfaf7; --fg: #1c2622; --muted: #5d6a64; --line: #e2e1da; --card: #fff; --hover: #e9f3ee;
+    --brand: #1f6b52; --on-brand: #fff; --ok: #17694a;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #141a18; --fg: #e8eeeb; --muted: #9daba5; --line: #2a3430; --hover: #1f2a26;
-            --brand: #2a7a5f; --chip: #26302c; --ok: #5fd39a; }
+    :root { --bg: #141a18; --fg: #e8eeeb; --muted: #9daba5; --line: #2a3430; --card: #1c2421; --hover: #24302b;
+            --brand: #6fcfa8; --on-brand: #0c1914; --ok: #6fcfa8; }
   }
-  body { font: 13px/1.4 system-ui, sans-serif; width: 440px; margin: 0; color: var(--fg); background: var(--bg); }
-  header { padding: 10px 12px; background: var(--brand); color: var(--on-brand); }
-  header h1 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
-  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  * { box-sizing: border-box; }
+  body { font: 13px/1.4 system-ui, sans-serif; width: 440px; margin: 0; color: var(--fg); background: var(--bg);
+         display: flex; flex-direction: column; max-height: 600px; } /* browsers cap popups at 600px: only the list shrinks */
+  .row { display: flex; gap: 8px; align-items: center; }
   button, select, input { font: inherit; color: inherit; accent-color: var(--brand); }
-  button { border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; background: var(--chip); }
-  button:hover { filter: brightness(.95); }
+  button { border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; background: var(--card); }
+  button:hover { border-color: var(--brand); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--brand); color: var(--on-brand); border-color: var(--brand); font-weight: 600; padding: 8px 14px; }
+  button.link { border: 0; background: none; padding: 2px 4px; color: var(--brand); font-weight: 600; font-size: 12px; }
+  button.link:hover { text-decoration: underline; }
   :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  header :focus-visible { outline-color: #fff; }
-  button.primary { background: var(--brand); color: var(--on-brand); font-weight: 600; width: 100%; padding: 10px; }
-  button.primary:disabled { opacity: .5; cursor: default; }
-  header button { background: #fff; color: #1f6b52; font-weight: 600; }
-  label.opt { font-size: 12px; cursor: pointer; }
-  #toolbar { padding: 8px 12px 6px; }
-  #filter { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
-  #types { padding: 0 12px 8px; border-bottom: 1px solid var(--line); }
-  .chip { padding: 3px 9px; border-radius: 999px; font-size: 12px; border: 1px solid transparent; }
-  .chip[aria-pressed=true] { background: var(--brand); color: var(--on-brand); }
-  #list { max-height: 340px; overflow: auto; user-select: none; }
-  .group, .file { display: flex; gap: 8px; padding: 5px 12px; align-items: center; cursor: pointer; }
-  .group { position: sticky; top: 0; background: var(--bg); font-weight: 600; color: var(--muted);
-           font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--line); }
-  .file { padding-left: 24px; }
+  input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: none; }
+  header { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  header .title { flex: 1; min-width: 0; }
+  header h1 { font-size: 14px; margin: 0; }
+  #status { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .opt { display: flex; gap: 8px; align-items: center; padding: 10px 12px 0; font-size: 12.5px; cursor: pointer; }
+  #empty { margin: 10px 12px 14px; padding: 22px 16px; text-align: center; color: var(--muted);
+           border: 1px dashed var(--line); border-radius: 10px; }
+  #toolbar { padding: 10px 12px 8px; }
+  #filter { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+  #types { padding: 0 12px 8px; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; }
+  .chip[aria-pressed=true] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+  #select { padding: 0 12px 6px; gap: 6px; }
+  #count { flex: 1; color: var(--muted); font-size: 12px; }
+  body > * { flex: none; }
+  #list { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 0 12px; user-select: none; }
+  .folder { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+  .group, .file { display: flex; gap: 9px; padding: 7px 10px; align-items: center; cursor: pointer; border-radius: 9px; }
+  .group { position: sticky; top: 0; background: var(--card); font-weight: 600; }
+  .file { border-top: 1px solid var(--line); border-radius: 0; }
+  .file:last-child { border-radius: 0 0 9px 9px; }
   .group:hover, .file:hover { background: var(--hover); }
   .group span, .file span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tag { font-size: 10px; background: var(--chip); border-radius: 4px; padding: 1px 5px; color: var(--muted); flex: none; }
-  .tag.saved { color: var(--ok); }
-  #status { padding: 10px 12px; color: var(--muted); }
-  .hint { font-size: 11px; color: var(--muted); }
-  footer { padding: 10px 12px; border-top: 1px solid var(--line); }
-  #layout { flex: 1; padding: 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); }
+  .tag { font-size: 11px; color: var(--muted); flex: none; }
+  .tag.saved { color: var(--ok); font-weight: 600; }
+  .type { flex: none; width: 38px; padding: 2px 0; border-radius: 5px; text-align: center; text-transform: uppercase;
+          font-size: 9.5px; font-weight: 700; color: #fff; background: #5d6a64; }
+  .type.pdf { background: #b3372a; } .type.doc { background: #2b5fb3; } .type.ppt { background: #b04d16; } .type.xls { background: #1f6b52; }
+  footer { padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+  footer label { color: var(--muted); }
+  #layout { flex: 1; min-width: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+  #go { width: 100%; margin-top: 8px; padding: 10px; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 7px; text-align: center; }
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
   <header>
-    <h1><img src="icons/48.png" width="26" height="26" alt="">Blackboard Bulk Downloader</h1>
-    <div class="row">
-      <button id="scan">Scan this page</button>
-      <label class="opt"><input type="checkbox" id="deep" checked> include subfolders</label>
+    <img src="icons/48.png" width="32" height="32" alt="">
+    <div class="title">
+      <h1>Bulk Downloader</h1>
+      <div id="status" role="status">Ready to scan</div>
     </div>
+    <button id="scan" class="primary">Scan this page</button>
   </header>
-  <div id="toolbar" class="row hidden">
-    <input id="filter" type="search" placeholder="Filter (e.g. lecture 3, week 2)" aria-label="Filter files by name or folder">
-    <button id="all" title="Tick every file shown">All</button>
-    <button id="none" title="Untick every file">None</button>
-    <button id="invert" title="Flip the ticks on the files shown">Invert</button>
+  <label class="opt"><input type="checkbox" id="deep" checked> Include subfolders</label>
+  <div id="empty">Open a Blackboard course page, then press <b>Scan this page</b>.</div>
+  <div id="toolbar" class="hidden">
+    <input id="filter" type="search" placeholder="Search files, e.g. lecture 3" aria-label="Filter files by name or folder">
   </div>
-  <div id="types" class="row hidden" aria-label="Filter by file type"></div>
-  <div id="status" role="status">Open a Blackboard course page, then press <b>Scan this page</b>.</div>
+  <div id="types" class="row hidden" role="group" aria-label="Filter by file type"></div>
+  <div id="select" class="row hidden">
+    <span id="count"></span>
+    <button id="all" class="link" title="Tick every file shown">All</button>
+    <button id="none" class="link" title="Untick every file">None</button>
+    <button id="invert" class="link" title="Flip the ticks on the files shown">Invert</button>
+  </div>
   <div id="list"></div>
   <footer class="hidden" id="foot">
-    <div class="row" style="margin-bottom:8px">
-      <label for="layout">Save as:</label>
+    <div class="row">
+      <label for="layout">Save as</label>
       <select id="layout">
         <option value="both">Both: folders + one "All Files" folder</option>
         <option value="folders">Separate folders only</option>
@@ -73,7 +93,7 @@
       </select>
     </div>
     <button class="primary" id="go" disabled>Download</button>
-    <div class="hint" style="margin-top:6px">Tip: tick a folder name to select the whole folder · Shift-click to select a range.</div>
+    <div class="hint">Shift-click to select a range of files</div>
   </footer>
   <script src="scanner.js"></script>
   <script src="popup.js"></script>

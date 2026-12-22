@@ -10,6 +10,7 @@ const ext = (f) => {
   const m = f.name.match(/\.([a-z0-9]{1,5})$/i) || f.url.split("?")[0].match(/\.([a-z0-9]{1,5})$/i);
   return m && /[a-z]/i.test(m[1]) ? m[1].toLowerCase() : "other"; // "Notes v2.0" is not a ".0" file
 };
+const COLOR = { pdf: "pdf", doc: "doc", docx: "doc", ppt: "ppt", pptx: "ppt", xls: "xls", xlsx: "xls", csv: "xls" }; // label colours in popup.html
 const make = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -66,12 +67,14 @@ function render(secs) {
   const list = $("list");
   list.textContent = "";
   $("types").textContent = "";
-  for (const id of ["toolbar", "types", "foot"]) $(id).classList.toggle("hidden", !files.length);
+  for (const id of ["toolbar", "types", "select", "foot"]) $(id).classList.toggle("hidden", !files.length);
+  $("empty").classList.toggle("hidden", !!files.length);
   if (!files.length) {
-    $("status").textContent = "No files found here. Open a course's content area (e.g. Course Content / Lectures) and scan again.";
+    $("status").textContent = "No files found";
+    $("empty").textContent = "No files found here. Open a course's content area (e.g. Course Content / Lectures) and scan again.";
     return;
   }
-  $("status").textContent = `${files.length} file(s) in “${course}” · ${mode}` + (secs ? ` · ${secs}s` : " · saved scan");
+  $("status").textContent = `${course} · ${files.length} file${files.length > 1 ? "s" : ""} · ${mode}` + (secs ? ` · ${secs}s` : " · saved scan");
 
   const counts = {};
   for (const f of files) counts[ext(f)] = (counts[ext(f)] || 0) + 1;
@@ -82,11 +85,13 @@ function render(secs) {
   const groups = {};
   files.forEach((f, i) => (groups[f.path.join(" / ") || "This page"] ??= []).push(i));
   Object.keys(groups).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach((g, gi) => {
+    const folder = make("div", "folder");
     const head = make("label", "group");
     head.innerHTML = `<input type="checkbox" data-g="${gi}" checked>`;
     head.append(make("span", "", g), make("small", "tag", groups[g].length));
     head.title = "Select / deselect this whole folder";
-    list.append(head);
+    folder.append(head);
+    list.append(folder);
     for (const i of groups[g]) {
       const f = files[i];
       const row = make("label", "file");
@@ -94,11 +99,10 @@ function render(secs) {
       row.dataset.ext = ext(f);
       row.dataset.search = `${f.name} ${g} ${ext(f)}`.toLowerCase();
       row.innerHTML = `<input type="checkbox" data-i="${i}" checked>`;
-      row.append(make("span", "", f.name));
+      row.append(make("small", "type " + (COLOR[ext(f)] || ""), ext(f) === "other" ? "file" : ext(f)), make("span", "", f.name));
       row.title = f.name;
-      if (done.has(f.url)) row.append(make("small", "tag saved", "saved"));
-      if (ext(f) !== "other") row.append(make("small", "tag", ext(f)));
-      list.append(row);
+      if (done.has(f.url)) row.append(make("small", "tag saved", "✓ saved"));
+      folder.append(row);
     }
   });
   last = null;
@@ -128,11 +132,12 @@ function sync() {
   for (const b of shown()) (byGroup[b.parentElement.dataset.g] ??= []).push(b.checked);
   for (const g of document.querySelectorAll("#list .group")) {
     const cb = g.firstChild, v = byGroup[cb.dataset.g] || [], n = v.filter(Boolean).length;
-    g.classList.toggle("hidden", !v.length);
+    g.parentElement.classList.toggle("hidden", !v.length);
     cb.checked = n > 0 && n === v.length;
     cb.indeterminate = n > 0 && n < v.length;
   }
   const n = shown().filter((b) => b.checked).length;
+  $("count").textContent = shown().length ? `${n} of ${shown().length} selected` : "No files match";
   $("go").disabled = n === 0;
   $("go").textContent = n ? `Download ${n} file${n > 1 ? "s" : ""}` : "Select files";
 }
