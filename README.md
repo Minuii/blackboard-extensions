@@ -11,13 +11,13 @@ Two Chromium extensions (Chrome, Edge, Brave, Opera) for Blackboard. Released un
 
 1. Clone this repo (or download it as a ZIP and unzip it somewhere permanent; Chrome loads the extension from that folder, so don't delete it afterwards):
    ```
-   git clone https://github.com/Minuii/bb-extensions.git
+   git clone https://github.com/Minuii/blackboard-extensions.git
    ```
 2. Open `chrome://extensions` (Edge: `edge://extensions`, Opera: `opera://extensions`) and switch on **Developer mode**.
 3. Click **Load unpacked** and choose the extension's folder: `bb-assistant` or `blackboard-downloader`.
 4. Pin the extension icon to the toolbar.
 
-Each folder has its own README with setup and usage details.
+The two extensions are independent: install either one alone, or both side by side. Each folder has its own README with setup and usage details.
 
 ## Notes
 

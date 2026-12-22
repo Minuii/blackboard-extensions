@@ -59,7 +59,7 @@ export function allAnnouncements(snap) {
 // ponytail: keyword matching, so unusual phrasings fall through to the AI; add patterns as they come up
 export function localAnswer(snap, question) {
   const q = (question || '').toLowerCase();
-  if (!snap || /summar|explain/.test(q)) return null;
+  if (!snap || /summar|explain|\babout\b|\bmean\b|\bexample\b|\bhow\b(?! many)/.test(q)) return null;
   const now = Date.now(), DAY = 86400000;
   const kw = words(q);
   const hit = snap.courses.filter((c) => kw.some((w) => `${c.name} ${c.courseId}`.toLowerCase().includes(w))).map((c) => c.name);
@@ -71,19 +71,30 @@ export function localAnswer(snap, question) {
   // with a listing/time word, so content questions still reach the AI.
   if (/\b(due|deadlines?|overdue|submit)\b/.test(q) ||
       (/\b(homeworks?|assignments?|quiz(zes)?|exams?|midterms?)\b/.test(q) &&
-       /\b(when|open|upcoming|left|soon|today|tonight|tomorrow|week|month|any|which|list|show|pending|next|coming|late|missed)\b/.test(q))) {
+       /\b(when|open|upcoming|left|soon|today|tonight|tomorrow|week|month|any|which|what|list|show|pending|next|coming|late|missed|have|my|do i|are there|is there|remaining)\b/.test(q))) {
     const past = /overdue|late|missed/.test(q);
     const [until, label] = /today|tonight/.test(q) ? [endOfDay(0), 'today']
       : /tomorrow/.test(q) ? [endOfDay(1), 'by tomorrow']
       : /month/.test(q) ? [now + 30 * DAY, 'in the next 30 days']
       : /week|soon/.test(q) ? [now + 7 * DAY, 'in the next 7 days']
       : [Infinity, 'coming up'];
-    const rows = collectDeadlines(snap).filter((d) => {
+    // Narrow to the kinds asked about. "Homework" is anything that is not a quiz or exam, so "Lab report 3" still counts.
+    const QUIZ = /quiz/i, EXAM = /\bexams?\b|midterm|\bfinals?\b(?!\s+(project|paper|report|essay))/i;
+    const kinds = [];
+    if (QUIZ.test(q)) kinds.push(['quizzes', (t) => QUIZ.test(t)]);
+    if (EXAM.test(q)) kinds.push(['exams', (t) => EXAM.test(t)]);
+    if (/homework|\bhw\b|assignment/.test(q)) kinds.push(['homework', (t) => !QUIZ.test(t) && !EXAM.test(t)]);
+    const all = collectDeadlines(snap).filter((d) => {
       const t = Date.parse(d.when);
       return inCourse(d.course) && (past ? t < now && t > now - 14 * DAY : t >= now && t <= until);
-    }).slice(0, 20);
+    });
+    const match = all.filter((d) => kinds.some(([, is]) => is(d.title || '')));
+    // Titles are only a hint: if none match, show every deadline instead of claiming there is nothing.
+    const note = kinds.length && all.length && !match.length
+      ? `Nothing is labelled as ${kinds.map(([k]) => k).join(' or ')}, so here is everything.\n` : '';
+    const rows = (match.length ? match : all).slice(0, 20);
     if (!rows.length) return past ? `Nothing overdue in the last 14 days${scope}.` : `Nothing due ${label}${scope}.`;
-    return `**${past ? 'Overdue (last 14 days)' : 'Due ' + label}${scope}:**\n` +
+    return `${note}**${past ? 'Overdue (last 14 days)' : 'Due ' + label}${scope}:**\n` +
       rows.map((d) => `- **${fmt(d.when)}** — ${d.title}${d.course ? ` (${d.course})` : ''}`).join('\n');
   }
 

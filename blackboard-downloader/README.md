@@ -8,7 +8,7 @@ Files are saved to `Downloads/Blackboard/<Course>/<Folder>/…`.
 2. Open `chrome://extensions` (Edge: `edge://extensions`).
 3. Turn on **Developer mode** (top-right).
 4. Click **Load unpacked** and pick the `blackboard-downloader` folder.
-5. Pin the blue icon to your toolbar.
+5. Pin the chalkboard icon with the yellow arrow to your toolbar.
 
 ## Use
 1. Log in to Blackboard and open a course content page (e.g. "Course Content", "Lectures").
